@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eGPU Guardian — 外接显卡热修复守护</title>
+<style>
+:root{
+  --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --sub:#5b6775; --line:#e3e8ef;
+  --blue:#2b6de8; --blue-bg:#eaf1ff; --green:#0e9f6e; --green-bg:#e7f8f1;
+  --orange:#d97706; --orange-bg:#fef3e2; --red:#dc2626; --red-bg:#feecec;
+  --radius:14px; --shadow:0 1px 3px rgba(15,23,42,.05),0 4px 14px rgba(15,23,42,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(14px);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:17px}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,#2b6de8,#7c3aed);font-size:18px}
+.sub{color:var(--sub);font-size:12px;font-weight:400;margin-top:1px}
+.live{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--green-bg)}
+.dot.off{background:var(--red);box-shadow:0 0 0 4px var(--red-bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:18px 20px;position:relative;overflow:hidden;margin-bottom:14px}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--blue)}
+.card.green::before{background:var(--green)} .card.orange::before{background:var(--orange)}
+.card.red::before{background:var(--red)} .card.purple::before{background:#7c3aed}
+.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hero-title{font-size:22px;font-weight:750;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px}
+.badge.green{background:var(--green-bg);color:var(--green)}
+.badge.orange{background:var(--orange-bg);color:var(--orange)}
+.badge.red{background:var(--red-bg);color:var(--red)}
+.gpu-name{font-size:15px;font-weight:600;margin-top:8px}
+.reason{color:var(--sub);margin-top:6px}
+.hint{margin-top:12px;padding:10px 13px;border-radius:10px;background:var(--blue-bg);
+  color:#1e4ea8;font-size:13px;display:none}
+.hint.show{display:block}
+.hero-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;border-radius:10px;border:1px solid var(--line);background:#fff;
+  color:var(--ink);padding:8px 14px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;
+  box-shadow:0 3px 10px rgba(43,109,232,.22)}
+button.primary:hover{background:#1d5bd0;color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+select{padding:6px 10px;font-size:12px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:820px){.grid{grid-template-columns:repeat(2,1fr)}}
+.metric h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:0 0 8px}
+.metric .v{font-size:20px;font-weight:750;letter-spacing:-.4px}
+.metric .d{font-size:12px;color:var(--sub);margin-top:3px}
+.section-title{font-weight:700;font-size:15px;margin:20px 4px 10px;display:flex;align-items:center;gap:8px}
+.section-title span{font-size:12px;font-weight:400;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--sub);font-weight:600;font-size:11px;letter-spacing:.04em;
+  padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid #f1f4f8;vertical-align:top}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.tag.INFO{background:var(--blue-bg);color:var(--blue)}
+.tag.WARN{background:var(--orange-bg);color:var(--orange)}
+.tag.ERROR{background:var(--red-bg);color:var(--red)}
+.msg{color:var(--ink)} .ts{color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.report{margin-top:12px;padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);display:none;font-size:13px}
+.report.show{display:block}
+.report ul{margin:8px 0 0;padding-left:20px;color:var(--sub)}
+.rule{font-size:12px;color:var(--sub);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.rule{grid-template-columns:1fr}}
+.rule div{padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--line)}
+.rule b{color:var(--ink);display:block;margin-bottom:3px}
+code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><div class="logo">⚡</div><div>eGPU Guardian<div class="sub">A1707 Boot Camp · 外接显卡监测与无重启热修复</div></div></div>
+    <div class="live"><span class="dot" id="dot"></span><span id="liveText">连接中…</span></div>
+  </div>
+
+  <div class="card green" id="heroCard">
+    <div class="hero">
+      <div>
+        <div class="hero-title"><span id="healthBadge" class="badge green">检测中</span></div>
+        <div class="gpu-name" id="gpuName">—</div>
+        <div class="reason" id="reason">正在读取设备状态…</div>
+        <div class="hint" id="hint"></div>
+      </div>
+      <div class="hero-actions">
+        <button id="btnCheck">立即检测</button>
+        <button id="btnRepair" class="primary">立即热修复</button>
+      </div>
+    </div>
+    <div class="report" id="report"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card green metric" id="m1"><h3>驱动 / 显存</h3><div class="v" id="vDriver">—</div><div class="d" id="dDriver">—</div></div>
+    <div class="card blue metric" id="m2"><h3>温度 / 负载</h3><div class="v" id="vTemp">—</div><div class="d" id="dTemp">—</div></div>
+    <div class="card purple metric" id="m3"><h3>PCIe 链路</h3><div class="v" id="vLink">—</div><div class="d" id="dLink">—</div></div>
+    <div class="card metric" id="m4"><h3>雷电拓扑</h3><div class="v" id="vTb">—</div><div class="d" id="dTb">—</div></div>
+  </div>
+
+  <div class="section-title">修复边界 <span>软件能修什么 / 什么必须动盒子</span></div>
+  <div class="rule">
+    <div><b>✅ 可自动热修复（不重启电脑）</b>PnP 重扫、启用异常设备节点、重装 DriverStore 中的 NVIDIA 驱动、热复位 Mac 端雷电控制器。覆盖驱动未加载、枚举状态丢失、设备被禁用。</div>
+    <div><b>⚠️ 必须物理断电（软件无法替代）</b>盒内 PCIe 交换芯片或显卡供电卡死时：拔盒子电源 + 雷电线等 30 秒放电，先上电再热插。工具检测到后会明确告警，不误导你重启电脑。</div>
+  </div>
+
+  <div class="section-title">事件时间线 <span id="evCount">最近 0 条 · 每 5 秒刷新</span></div>
+  <div class="card" style="padding:6px 14px">
+    <table><thead><tr><th style="width:150px">时间</th><th style="width:160px">动作</th><th>说明</th></tr></thead>
+    <tbody id="evBody"><tr><td colspan="3" style="color:var(--sub)">暂无事件</td></tr></tbody></table>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let offline = false;
+
+function fmt(v, unit){ return (v === '' || v === null || v === undefined) ? '—' : v + (unit || ''); }
+
+function render(s, history){
+  const cls = {OK:'green', DEGRADED:'orange', FAULT:'orange', HARDWARE_ACTION_REQUIRED:'red'};
+  const label = {OK:'● 正常加载', DEGRADED:'▲ 驱动/设备异常', FAULT:'▲ 链路未枚举', HARDWARE_ACTION_REQUIRED:'✕ 需盒体断电'};
+  const c = cls[s.health] || 'blue';
+  $('heroCard').className = 'card ' + c;
+  $('healthBadge').className = 'badge ' + c;
+  $('healthBadge').textContent = label[s.health] || s.health;
+  $('gpuName').textContent = s.gpu.present ? (s.gpu.name + '  ·  ProblemCode ' + s.gpu.problemCode) : '未检测到 NVIDIA 显卡';
+  $('reason').textContent = s.reason;
+  $('hint').textContent = s.actionHint || '';
+  $('hint').classList.toggle('show', !!s.actionHint);
+
+  $('vDriver').textContent = fmt(s.gpu.driverVersion);
+  $('dDriver').textContent = s.gpu.present ? ('VRAM ' + s.gpu.vramMiB + ' MiB · ' + s.gpu.status) : '设备未枚举';
+  $('m1').className = 'card metric ' + (s.gpu.smiOk ? 'green' : 'orange');
+
+  $('vTemp').textContent = fmt(s.gpu.tempC, '°C');
+  $('dTemp').textContent = 'GPU 利用率 ' + fmt(s.gpu.utilPct, '%');
+  $('m2').className = 'card metric ' + (s.gpu.smiOk ? 'blue' : 'orange');
+
+  $('vLink').textContent = (s.gpu.linkGen && s.gpu.linkWidth) ? ('Gen' + s.gpu.linkGen + ' ×' + s.gpu.linkWidth) : '—';
+  $('dLink').textContent = s.gpu.pciBus ? ('Bus ' + s.gpu.pciBus) : '无 PCIe 链路';
+  $('m3').className = 'card metric ' + (s.gpu.smiOk ? 'purple' : 'orange');
+
+  $('vTb').textContent = s.thunderbolt.hostControllers + ' 主机 / ' + s.thunderbolt.boxBridge + ' 盒桥';
+  $('dTb').textContent = s.thunderbolt.hostOk ? 'Mac 端控制器正常' : 'Mac 端控制器异常';
+  $('m4').className = 'card metric ' + (s.thunderbolt.hostOk ? 'green' : 'red');
+
+  $('evCount').textContent = '最近 ' + history.length + ' 条 · 每 5 秒刷新';
+  const rows = history.slice().reverse().map(e =>
+    '<tr><td class="ts">' + esc(e.ts) + '</td><td><span class="tag ' + esc(e.level) + '">' + esc(e.action) + '</span></td><td class="msg">' + esc(e.message) + '</td></tr>'
+  );
+  $('evBody').innerHTML = rows.length ? rows.join('') : '<tr><td colspan="3" style="color:var(--sub)">暂无事件</td></tr>';
+}
+
+function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function refresh(){
+  try{
+    const r = await fetch('/api/status', {cache:'no-store'});
+    if(!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    render(j.state, j.history || []);
+    if(offline){ offline = false; }
+    $('dot').className = 'dot';
+    $('liveText').textContent = '守护在线 · 巡检 ' + j.state.intervalSec + 's · ' + j.state.ts;
+  }catch(e){
+    offline = true;
+    $('dot').className = 'dot off';
+    $('liveText').textContent = '守护服务未连接';
+  }
+}
+
+async function doRepair(){
+  const btn = $('btnRepair');
+  btn.disabled = true; btn.textContent = '热修复中…';
+  try{
+    const r = await fetch('/api/repair', {method:'POST'});
+    const j = await r.json();
+    const box = $('report');
+    let html = '<b>' + (j.success ? '✅ ' : '⚠️ ') + esc(j.message) + '</b>';
+    if(j.steps && j.steps.length){
+      html += '<div style="margin-top:6px;color:var(--sub)">执行步骤：' + j.steps.map(x => esc(x.step) + '（' + esc(x.result) + '）').join(' → ') + '</div>';
+    }
+    if(j.physical && j.physical.length){
+      html += '<ul>' + j.physical.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    }
+    box.innerHTML = html;
+    box.classList.add('show');
+  }catch(e){
+    $('report').innerHTML = '<b>请求失败：</b>' + esc(e.message);
+    $('report').classList.add('show');
+  }
+  btn.disabled = false; btn.textContent = '立即热修复';
+  refresh();
+}
+
+$('btnCheck').onclick = refresh;
+$('btnRepair').onclick = doRepair;
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

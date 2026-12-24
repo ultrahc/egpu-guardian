@@ -1,0 +1,14 @@
+# 运行时状态与日志（含本机硬件实例 ID、驱动版本、温度）
+state.json
+logs/
+*.log
+*.jsonl
+
+# 个人工作区笔记，不属于工具本体
+.workbuddy/
+GitHub开源发布清单.md
+
+# 系统 / 编辑器残留
+.DS_Store
+Thumbs.db
+*.tmp
