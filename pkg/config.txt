@@ -1,0 +1,5 @@
+;!@Install@!UTF-8!
+Title="eGPU Guardian Setup"
+BeginPrompt="Install eGPU Guardian (eGPU monitor + hot-repair tray daemon)?"
+RunProgram="install.bat"
+;!@InstallEnd@!

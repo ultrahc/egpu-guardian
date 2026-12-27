@@ -4,6 +4,16 @@ logs/
 *.log
 *.jsonl
 
+# 编译与打包产物（只作为 Release 附件分发，不入库）
+*.exe
+*.pdb
+dist/
+src/bin/
+src/obj/
+pkg/eGPU-Guardian.exe
+pkg/dashboard.html
+pkg/eGPU-Guardian.ps1
+
 # 个人工作区笔记，不属于工具本体
 .workbuddy/
 GitHub开源发布清单.md
